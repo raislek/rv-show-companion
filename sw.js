@@ -1,0 +1,27 @@
+const CACHE = 'rv-companion-v02';
+
+self.addEventListener('install', e =>
+  e.waitUntil(caches.open(CACHE)
+    .then(c => c.addAll([
+      './',
+      './index.html',
+      './manifest.webmanifest'
+    ]))
+    .then(() => self.skipWaiting()))
+);
+
+self.addEventListener('activate', e =>
+  e.waitUntil(self.clients.claim())
+);
+
+self.addEventListener('fetch', e => {
+  if (e.request.method === 'GET' &&
+      new URL(e.request.url).origin === self.location.origin)
+    e.respondWith(fetch(e.request).catch(() =>
+      caches.match(e.request).then(r =>
+        r || (e.request.mode === 'navigate'
+          ? caches.match('./index.html')
+          : Response.error())
+      )
+    ));
+});
