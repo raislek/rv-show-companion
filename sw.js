@@ -1,27 +1,59 @@
-const CACHE = 'rv-companion-v044';
+const CACHE = 'rv-companion-v044-fix1';
 
-self.addEventListener('install', e =>
-  e.waitUntil(caches.open(CACHE)
-    .then(c => c.addAll([
-      './',
-      './index.html',
-      './manifest.webmanifest'
-    ]))
-    .then(() => self.skipWaiting()))
-);
+self.addEventListener('install', event => {
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
 
-self.addEventListener('activate', e =>
-  e.waitUntil(self.clients.claim())
-);
+    await cache.addAll([
+      new Request('./index.html', {cache: 'reload'}),
+      new Request('./manifest.webmanifest', {cache: 'reload'})
+    ]);
 
-self.addEventListener('fetch', e => {
-  if (e.request.method === 'GET' &&
-      new URL(e.request.url).origin === self.location.origin)
-    e.respondWith(fetch(e.request).catch(async () => {
-      const c = await caches.open(CACHE);
-      return await c.match(e.request) ||
-        (e.request.mode === 'navigate'
-          ? await c.match('./index.html')
-          : null) || Response.error();
-    }));
+    await self.skipWaiting();
+  })());
+});
+
+self.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+
+    await Promise.all(
+      keys.filter(key =>
+        key.startsWith('rv-companion-') &&
+        key !== CACHE
+      ).map(key => caches.delete(key))
+    );
+
+    await self.clients.claim();
+  })());
+});
+
+self.addEventListener('fetch', event => {
+  const request = event.request;
+
+  if (request.method !== 'GET' ||
+      new URL(request.url).origin !== self.location.origin)
+    return;
+
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+
+    try {
+      const response = await fetch(request, {
+        cache: 'no-store'
+      });
+
+      if (response.ok) {
+        await cache.put(request, response.clone());
+      }
+
+      return response;
+    } catch {
+      return await cache.match(request) ||
+        (request.mode === 'navigate'
+          ? await cache.match('./index.html')
+          : null) ||
+        Response.error();
+    }
+  })());
 });
