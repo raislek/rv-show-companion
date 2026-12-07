@@ -1,4 +1,4 @@
-const CACHE = 'rv-companion-v02';
+const CACHE = 'rv-companion-v03';
 
 self.addEventListener('install', e =>
   e.waitUntil(caches.open(CACHE)
@@ -17,11 +17,11 @@ self.addEventListener('activate', e =>
 self.addEventListener('fetch', e => {
   if (e.request.method === 'GET' &&
       new URL(e.request.url).origin === self.location.origin)
-    e.respondWith(fetch(e.request).catch(() =>
-      caches.match(e.request).then(r =>
-        r || (e.request.mode === 'navigate'
-          ? caches.match('./index.html')
-          : Response.error())
-      )
-    ));
+    e.respondWith(fetch(e.request).catch(async () => {
+      const c = await caches.open(CACHE);
+      return await c.match(e.request) ||
+        (e.request.mode === 'navigate'
+          ? await c.match('./index.html')
+          : null) || Response.error();
+    }));
 });
