@@ -1,4 +1,4 @@
-const CACHE = 'rv-companion-v0565';
+const CACHE = 'rv-companion-v060';
 const QR = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js';
 
 self.addEventListener('install', event => {
