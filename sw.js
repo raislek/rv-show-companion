@@ -1,4 +1,4 @@
-const CACHE = 'rv-companion-v055';
+const CACHE = 'rv-companion-v0551';
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
