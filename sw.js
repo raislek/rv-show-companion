@@ -1,68 +1,35 @@
-const CACHE = 'rv-companion-v100';
-const QR = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js';
+const CACHE = 'rv-companion-v20';
 
-self.addEventListener('install', event => {
-  event.waitUntil((async () => {
-    const cache = await caches.open(CACHE);
-    await cache.addAll([
-      new Request('./index.html', {cache:'reload'}),
-      new Request('./manifest.webmanifest', {cache:'reload'})
-    ]);
-    try {
-      await cache.add(new Request(QR, {
-        mode:'cors',
-        credentials:'omit'
-      }));
-    } catch (e) {}
-    await self.skipWaiting();
-  })());
-});
+self.addEventListener('install', e =>
+  e.waitUntil(
+    caches.open(CACHE)
+      .then(c => c.addAll([
+        './',
+        './index.html',
+        './manifest.webmanifest'
+      ]))
+      .then(() => self.skipWaiting())
+  )
+);
 
-self.addEventListener('activate', event => {
-  event.waitUntil((async () => {
-    const keys = await caches.keys();
-    await Promise.all(keys.filter(k =>
-      k.startsWith('rv-companion-') &&
-      k !== CACHE
-    ).map(k => caches.delete(k)));
-    await self.clients.claim();
-  })());
-});
+self.addEventListener('activate', e =>
+  e.waitUntil(self.clients.claim())
+);
 
-self.addEventListener('fetch', event => {
-  const request = event.request;
-  if (request.method !== 'GET') return;
-
-  if (request.url === QR) {
-    event.respondWith((async () => {
-      const cache = await caches.open(CACHE);
-      const cached = await cache.match(QR);
-      if (cached) return cached;
-      const response = await fetch(request);
-      if (response.ok)
-        await cache.put(QR, response.clone());
-      return response;
-    })());
-    return;
+self.addEventListener('fetch', e => {
+  if (
+    e.request.method === 'GET' &&
+    new URL(e.request.url).origin === self.location.origin
+  ) {
+    e.respondWith(
+      fetch(e.request).catch(async () => {
+        const c = await caches.open(CACHE);
+        return await c.match(e.request) ||
+          (e.request.mode === 'navigate'
+            ? await c.match('./index.html')
+            : null) ||
+          Response.error();
+      })
+    );
   }
-
-  if (new URL(request.url).origin !==
-      self.location.origin) return;
-
-  event.respondWith((async () => {
-    const cache = await caches.open(CACHE);
-    try {
-      const response = await fetch(request, {
-        cache:'no-store'
-      });
-      if (response.ok)
-        await cache.put(request, response.clone());
-      return response;
-    } catch {
-      return await cache.match(request) ||
-        (request.mode === 'navigate'
-          ? await cache.match('./index.html')
-          : null) || Response.error();
-    }
-  })());
 });
